@@ -88,7 +88,7 @@ func init() {
 	iterationCreateCmd.Flags().StringVar(&flagIterationEntityType, "entity-type", "", "实体类型（iteration/release）")
 
 	iterationCreateCmd.Flags().StringArrayVar(&flagIterationCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
-	iterationUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "变更人（必需）")
+	iterationUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "变更人（默认取当前登录用户）")
 	iterationUpdateCmd.Flags().StringVar(&flagName, "name", "", "新标题")
 	iterationUpdateCmd.Flags().StringVar(&flagStartDate, "startdate", "", "新开始日期（格式：2006-01-02）")
 	iterationUpdateCmd.Flags().StringVar(&flagEndDate, "enddate", "", "新结束日期（格式：2006-01-02）")
@@ -184,16 +184,10 @@ func runIterationCreate(cmd *cobra.Command, args []string) error {
 }
 
 func runIterationUpdate(cmd *cobra.Command, args []string) error {
-	if flagCurrentUser == "" {
-		output.PrintError(os.Stderr, "missing_parameter", "--current-user is required", "Usage: tapd iteration update <iteration_id> --current-user <user>")
-		os.Exit(output.ExitParamError)
-		return nil
-	}
-
 	req := &model.UpdateIterationRequest{
 		WorkspaceID:  flagWorkspaceID,
 		ID:           args[0],
-		CurrentUser:  flagCurrentUser,
+		CurrentUser:  requireCurrentUser("tapd iteration update <iteration_id>"),
 		Name:         flagName,
 		StartDate:    flagStartDate,
 		EndDate:      flagEndDate,

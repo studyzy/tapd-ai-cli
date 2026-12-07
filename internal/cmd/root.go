@@ -211,6 +211,26 @@ func ensureNick() string {
 	return apiClient.GetNick()
 }
 
+// resolveCurrentUser 返回当前操作人：显式传入的 --current-user 优先，
+// 否则取凭证对应的登录用户。TAPD 部分接口要求传 current_user，但该值不应由用户手填。
+func resolveCurrentUser() string {
+	if flagCurrentUser != "" {
+		return flagCurrentUser
+	}
+	return ensureNick()
+}
+
+// requireCurrentUser 与 resolveCurrentUser 相同，但取不到登录用户时以认证错误退出
+func requireCurrentUser(usage string) string {
+	if user := resolveCurrentUser(); user != "" {
+		return user
+	}
+	output.PrintError(os.Stderr, "missing_parameter",
+		"无法确定当前操作人：请先 auth login 或设置 TAPD_ACCESS_TOKEN，也可用 --current-user 显式指定", usage)
+	os.Exit(output.ExitAuthError)
+	return ""
+}
+
 // useJSONOutput 判断是否应使用 JSON 格式输出，--pretty 隐含 --json
 func useJSONOutput() bool {
 	return flagJSON || flagPretty

@@ -36,11 +36,25 @@ var apiErrorChildCommands = map[string]func() error{
 	},
 }
 
-// TestMain 在子进程模式下执行指定的新命令，用于断言其退出码
+// apiErrorChildFuncs 是子进程中可执行的额外入口；必须在 TestMain 执行前注册，
+// 因此统一在包初始化阶段注册。
+var apiErrorChildFuncs = map[string]func(){
+	"require-current-user": func() {
+		apiClient = tapd.NewClientWithBaseURL("http://127.0.0.1:1", "http://127.0.0.1:1", "", "", "")
+		flagCurrentUser = ""
+		requireCurrentUser("tapd bug copy <bug_id>")
+	},
+}
+
+// TestMain 在子进程模式下执行指定入口，用于断言 os.Exit 的退出码
 func TestMain(m *testing.M) {
 	if name := os.Getenv(apiErrorChildEnv); name != "" {
+		if fn, ok := apiErrorChildFuncs[name]; ok {
+			fn()
+			return
+		}
+		// 子进程不加载真实配置，直接指向不可达地址，验证错误路径以 ExitAPIError 退出
 		if fn, ok := apiErrorChildCommands[name]; ok {
-			// 子进程不加载真实配置，直接指向不可达地址，验证错误路径以 ExitAPIError 退出
 			apiClient = tapd.NewClientWithBaseURL("http://127.0.0.1:1", "http://127.0.0.1:1", "test-token", "", "")
 			flagWorkspaceID = "12345"
 			_ = fn()
@@ -53,6 +67,21 @@ func TestMain(m *testing.M) {
 // apiErrorExitCode 在子进程中运行命令，返回退出码与 stderr
 func apiErrorExitCode(t *testing.T, name string) (int, string) {
 	t.Helper()
+	return exitChild(t, name, true)
+}
+
+// runExitChild 在子进程中执行 apiErrorChildFuncs 中的入口，返回退出码与 stderr
+func runExitChild(t *testing.T, name string) (int, string) {
+	t.Helper()
+	return exitChild(t, name, false)
+}
+
+// exitChild 启动子进程执行指定入口并收集退出码
+func exitChild(t *testing.T, name string, _ bool) (int, string) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("子进程测试在 -short 下跳过")
+	}
 	cmd := exec.Command(os.Args[0], "-test.run=^$")
 	cmd.Env = append(os.Environ(), apiErrorChildEnv+"="+name)
 	out, err := cmd.Output()

@@ -12,10 +12,9 @@ import (
 )
 
 var (
-	flagBugLinkTargetIDs   string
-	flagBugLinkIDs         string
-	flagBugCopySyncFields  string
-	flagBugCopyCurrentUser string
+	flagBugLinkTargetIDs  string
+	flagBugLinkIDs        string
+	flagBugCopySyncFields string
 )
 
 // bugCopyCmd 复制缺陷
@@ -71,7 +70,7 @@ var bugTemplateListCmd = &cobra.Command{
 
 func init() {
 	bugCopyCmd.Flags().StringVar(&flagBugCopySyncFields, "sync-fields", "", "需要同步的字段（逗号分隔）")
-	bugCopyCmd.Flags().StringVar(&flagBugCopyCurrentUser, "current-user", "", "操作人（缺陷复制接口的 current_user 参数）")
+	bugCopyCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人（默认取当前登录用户，仅需覆盖时指定）")
 
 	bugLinkListCmd.Flags().StringVar(&flagChangeEntityID, "bug-id", "", "缺陷 ID（必需）")
 	bugLinkAddCmd.Flags().StringVar(&flagChangeEntityID, "bug-id", "", "缺陷 ID（必需）")
@@ -94,29 +93,20 @@ func runBugCopy(cmd *cobra.Command, args []string) error {
 		DstWorkspaceID: flagWorkspaceID,
 		SyncFields:     flagBugCopySyncFields,
 	}
-	// 当前 SDK 的 CopyBugRequest 还没有 current_user 字段，先由 --filter 透传给 /bugs/copy_bug，
-	// 避免 --current-user 变成无效参数；SDK 补齐字段后改回强类型请求。
-	if flagBugCopyCurrentUser != "" {
-		data, err := doGetAny(context.Background(), apiClient, "/bugs/copy_bug", req.ToParams(),
-			[]string{"current_user=" + flagBugCopyCurrentUser})
-		if err != nil {
-			output.PrintError(os.Stderr, "api_error", err.Error(), "")
-			os.Exit(output.ExitAPIError)
-			return nil
-		}
-		result, ok := unwrapBug(data)
-		if !ok {
-			return output.PrintJSON(os.Stdout, json.RawMessage(data), !flagPretty)
-		}
-		return printSuccessResponse(result.ID, "", flagWorkspaceID)
-	}
-	result, err := apiClient.CopyBug(context.Background(), req)
+	// 当前 SDK 的 CopyBugRequest 还没有 current_user 字段，先用 --filter 透传给 /bugs/copy_bug。
+	// 操作人默认取凭证对应的登录用户，--current-user 仅用于显式覆盖；SDK 补齐字段后改回强类型请求。
+	data, err := doGetAny(cmdContext(cmd), apiClient, "/bugs/copy_bug", req.ToParams(),
+		[]string{"current_user=" + requireCurrentUser("tapd bug copy <bug_id> --current-user <user>")})
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)
 		return nil
 	}
-	return output.PrintJSON(os.Stdout, result, !flagPretty)
+	result, ok := unwrapBug(data)
+	if !ok {
+		return output.PrintJSON(os.Stdout, json.RawMessage(data), !flagPretty)
+	}
+	return printSuccessResponse(result.ID, "", flagWorkspaceID)
 }
 
 // unwrapBug 从复制接口的返回中取出首个缺陷（可能是 {"Bug":{...}} 或 {"Bug":[{...}]}）

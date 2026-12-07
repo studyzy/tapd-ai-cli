@@ -108,7 +108,7 @@ func init() {
 	storyTimeRelationSaveCmd.Flags().StringVar(&flagStoryExtraRelatedID, "related-id", "", "终点需求 ID（必需）")
 	storyTimeRelationSaveCmd.Flags().StringVar(&flagStoryExtraSrcField, "src-field", "", "起点字段（begin/due）")
 	storyTimeRelationSaveCmd.Flags().StringVar(&flagStoryExtraDstField, "dst-field", "", "终点字段（begin/due）")
-	storyTimeRelationSaveCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人 nick（必需）")
+	storyTimeRelationSaveCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人 nick（默认取当前登录用户）")
 
 	storyDefaultTemplateCmd.Flags().StringVar(&flagStoryExtraTemplateID, "template-id", "", "模板 ID（必需）")
 	storyDefaultTemplateCmd.Flags().StringVar(&flagStoryExtraUsePriorityLabel, "use-priority-label", "", "是否将 priority 替换为 priority_label（0/1）")
@@ -145,7 +145,7 @@ func init() {
 	storySecretsBatchUpdateCmd.Flags().StringVar(&flagStoryExtraAllowList, "allow-list", "", "保密白名单（用 ; 分隔）")
 	storySecretsBatchUpdateCmd.Flags().StringVar(&flagStoryExtraAddParticipant, "add-participant-fields", "", "是否将参与人纳入保密范围（true/false）")
 	storySecretsBatchUpdateCmd.Flags().StringVar(&flagStoryExtraOperationType, "operation-type", "", "操作模式（0:覆盖/1:新增/2:删除）")
-	storySecretsBatchUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人 nick（必需）")
+	storySecretsBatchUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人 nick（默认取当前登录用户）")
 
 	storyQueryTokenByFilterCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, "过滤条件（可重复，格式：field=value）")
 	storyQueryTokenByFilterCmd.Flags().StringVar(&flagStoryExtraBlockType, "block-type", "", "分组字段")
@@ -237,12 +237,12 @@ func runStoryBugRelationRemove(cmd *cobra.Command, args []string) error {
 
 // runStoryTimeRelationSave 调用 SaveTimeRelations 新增或修改需求前后置关系
 func runStoryTimeRelationSave(cmd *cobra.Command, args []string) error {
-	storyExtraRequire(flagStoryID != "" && flagStoryExtraRelatedID != "" && flagCurrentUser != "",
-		"--story-id, --related-id and --current-user are required",
-		"tapd story time-relation-save --story-id <id> --related-id <id> --current-user <user>")
+	storyExtraRequire(flagStoryID != "" && flagStoryExtraRelatedID != "",
+		"--story-id and --related-id are required",
+		"tapd story time-relation-save --story-id <id> --related-id <id>")
 	req := &model.SaveTimeRelationsRequest{
 		WorkspaceID: flagWorkspaceID,
-		CurrentUser: flagCurrentUser,
+		CurrentUser: requireCurrentUser("tapd story time-relation-save --story-id <id> --related-id <id>"),
 		Relations: []model.SaveTimeRelationItem{{
 			WorkitemID:    flagStoryID,
 			DstWorkitemID: flagStoryExtraRelatedID,
@@ -382,9 +382,9 @@ func runStorySecretsCount(cmd *cobra.Command, args []string) error {
 
 // runStorySecretsBatchUpdate 调用 BatchUpdateSecretInfo 批量修改需求保密信息
 func runStorySecretsBatchUpdate(cmd *cobra.Command, args []string) error {
-	storyExtraRequire(flagStoryExtraStoryIDList != "" && flagStoryExtraSecretScope != "" && flagCurrentUser != "",
-		"--story-id-list, --secret-scope and --current-user are required",
-		"tapd story secrets-batch-update --story-id-list <ids> --secret-scope <scope> --current-user <user>")
+	storyExtraRequire(flagStoryExtraStoryIDList != "" && flagStoryExtraSecretScope != "",
+		"--story-id-list and --secret-scope are required",
+		"tapd story secrets-batch-update --story-id-list <ids> --secret-scope <scope>")
 	req := &model.BatchUpdateSecretInfoRequest{
 		WorkspaceID:          flagWorkspaceID,
 		StoryIDList:          flagStoryExtraStoryIDList,
@@ -392,7 +392,7 @@ func runStorySecretsBatchUpdate(cmd *cobra.Command, args []string) error {
 		AllowList:            flagStoryExtraAllowList,
 		AddParticipantFields: flagStoryExtraAddParticipant,
 		OperationType:        flagStoryExtraOperationType,
-		CurrentUser:          flagCurrentUser,
+		CurrentUser:          requireCurrentUser("tapd story secrets-batch-update --story-id-list <ids> --secret-scope <scope>"),
 	}
 	result, err := apiClient.BatchUpdateSecretInfo(context.Background(), req)
 	if err != nil {

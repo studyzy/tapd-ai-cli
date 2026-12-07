@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/studyzy/tapd-ai-cli/internal/output"
 )
 
 // TestDropListOnlyParams_RemovesPagingOnly 分页/展示参数不应发给计数接口
@@ -64,8 +66,9 @@ func TestRunStoryList_CountOmitsPagingParams(t *testing.T) {
 	}
 }
 
-// TestBugCopy_RestoresCurrentUserFlag 回归：--current-user 曾被 --sync-fields 替换而静默失效
-func TestBugCopy_RestoresCurrentUserFlag(t *testing.T) {
+// TestBugCopy_UsesLoggedInUser 回归：--current-user 曾被 --sync-fields 替换而静默失效；
+// 恢复后默认取凭证对应的登录用户，不再要求调用方手填操作人
+func TestBugCopy_UsesLoggedInUser(t *testing.T) {
 	resetFlags()
 	if bugCopyCmd.Flags().Lookup("current-user") == nil {
 		t.Fatal("bug copy 缺少 --current-user flag")
@@ -75,11 +78,16 @@ func TestBugCopy_RestoresCurrentUserFlag(t *testing.T) {
 	}
 
 	var captured url.Values
-	_, cleanup := setupMockServer(t, captureParamsHandler(&captured, "Bug", "1001"))
+	_, cleanup := setupMockServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/users/info" {
+			_, _ = w.Write([]byte(`{"status":1,"data":{"nick":"登录用户"}}`))
+			return
+		}
+		captureParamsHandler(&captured, "Bug", "1001")(w, r)
+	})
 	defer cleanup()
 
 	flagBugCopySyncFields = "name,status"
-	flagBugCopyCurrentUser = "zhangsan"
 
 	restore, reader := captureStdout(t)
 	err := runBugCopy(nil, []string{"1001"})
@@ -91,8 +99,32 @@ func TestBugCopy_RestoresCurrentUserFlag(t *testing.T) {
 	assertParams(t, captured, map[string]string{
 		"src_bug_id":   expandShortID("1001", "12345"),
 		"sync_fields":  "name,status",
-		"current_user": "zhangsan",
+		"current_user": "登录用户",
 	})
+}
+
+// TestBugCopy_ExplicitCurrentUserOverridesLogin 显式 --current-user 优先于登录用户
+func TestBugCopy_ExplicitCurrentUserOverridesLogin(t *testing.T) {
+	resetFlags()
+	var captured url.Values
+	_, cleanup := setupMockServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/users/info" {
+			_, _ = w.Write([]byte(`{"status":1,"data":{"nick":"登录用户"}}`))
+			return
+		}
+		captureParamsHandler(&captured, "Bug", "1001")(w, r)
+	})
+	defer cleanup()
+
+	flagCurrentUser = "指定操作人"
+	restore, reader := captureStdout(t)
+	err := runBugCopy(nil, []string{"1001"})
+	restore()
+	drainReader(reader)
+	if err != nil {
+		t.Fatalf("runBugCopy failed: %v", err)
+	}
+	assertParams(t, captured, map[string]string{"current_user": "指定操作人"})
 }
 
 // TestResetFlags_ClearsChanged 防止上一次测试 Set 过的 flag 被下一次当成用户显式输入
@@ -121,5 +153,30 @@ func TestParseFilters_SkipsInvalid(t *testing.T) {
 
 	if len(got) != 2 || got["a"] != "1" || got["b"] != "2" {
 		t.Errorf("parseFilters = %v, want only a and b", got)
+	}
+}
+
+// TestCurrentUser_DefaultsToLogin 操作人默认取登录用户，显式 flag 优先，取不到时报认证错误
+func TestCurrentUser_DefaultsToLogin(t *testing.T) {
+	resetFlags()
+	_, cleanup := setupMockServer(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":1,"data":{"nick":"登录用户"}}`))
+	})
+	defer cleanup()
+
+	if got := resolveCurrentUser(); got != "登录用户" {
+		t.Errorf("resolveCurrentUser() = %q, want 登录用户", got)
+	}
+	flagCurrentUser = "显式操作人"
+	if got := resolveCurrentUser(); got != "显式操作人" {
+		t.Errorf("resolveCurrentUser() = %q, want 显式操作人", got)
+	}
+}
+
+// TestRequireCurrentUser_FailsWithoutIdentity 取不到登录用户时以认证错误退出（子进程断言退出码）
+func TestRequireCurrentUser_FailsWithoutIdentity(t *testing.T) {
+	code, stderr := runExitChild(t, "require-current-user")
+	if code != output.ExitAuthError {
+		t.Fatalf("exit code = %d, want %d (stderr: %s)", code, output.ExitAuthError, stderr)
 	}
 }

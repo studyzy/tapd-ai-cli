@@ -305,45 +305,75 @@ func TestThirdRelation_SuccessPaths(t *testing.T) {
 	}
 }
 
-// TestHelp_AdvancedSection 高级命令标题之后必须紧跟逐行展开的高级命令，而不是只有标题或分组名
-func TestHelp_AdvancedSection(t *testing.T) {
-	coreLines, advancedLines := buildSpecLines(rootCmd)
-	if len(coreLines) == 0 {
-		t.Fatal("core lines should not be empty")
-	}
-	if len(advancedLines) == 0 {
-		t.Fatal("expected advanced groups to exist")
-	}
-	for _, l := range advancedLines {
-		if isCoreCommand(l.group, l.leafName) {
-			t.Errorf("%q 属于核心命令，不应出现在高级命令区", l.text)
-		}
-	}
-
-	// printSpecOutput 写入 os.File，用临时文件代替 os.Stdout 捕获
+// renderSpecText 渲染参考卡文本（printSpecOutput 写入 os.File，用临时文件代替 os.Stdout）
+func renderSpecText(t *testing.T) string {
+	t.Helper()
+	coreLines, addedLines, advancedLines := buildSpecLines(rootCmd)
 	tmp, err := os.CreateTemp(t.TempDir(), "help-*.txt")
 	if err != nil {
 		t.Fatalf("create temp file: %v", err)
 	}
-	printSpecOutput(tmp, rootCmd, coreLines, advancedLines)
+	printSpecOutput(tmp, rootCmd, coreLines, addedLines, advancedLines)
 	_ = tmp.Close()
 	raw, err := os.ReadFile(tmp.Name())
 	if err != nil {
 		t.Fatalf("read help output: %v", err)
 	}
-	out := string(raw)
+	return string(raw)
+}
+
+// TestHelp_ThreeSections 参考卡分为 核心命令 → 新增子命令 → 高级命令，新增能力只往后追加
+func TestHelp_ThreeSections(t *testing.T) {
+	coreLines, addedLines, advancedLines := buildSpecLines(rootCmd)
+	if len(coreLines) == 0 || len(addedLines) == 0 || len(advancedLines) == 0 {
+		t.Fatalf("三个区域都应非空：core=%d added=%d advanced=%d", len(coreLines), len(addedLines), len(advancedLines))
+	}
+	for _, l := range coreLines {
+		if !isCoreCommand(l.group, l.leafName) {
+			t.Errorf("%q 不属于核心命令，不应出现在核心区", l.text)
+		}
+	}
+	for _, l := range addedLines {
+		if !isListedGroup(l.group) || isCoreCommand(l.group, l.leafName) {
+			t.Errorf("%q 不属于新增子命令区", l.text)
+		}
+	}
+	for _, l := range advancedLines {
+		if isListedGroup(l.group) {
+			t.Errorf("%q 属于既有分组，不应出现在高级命令区", l.text)
+		}
+	}
+
+	out := renderSpecText(t)
+	const addedHeader = "# ─── 新增子命令 ───"
 	const header = "# ─── 高级命令 ───"
+	addedIdx := strings.Index(out, addedHeader)
 	idx := strings.Index(out, header)
-	if idx < 0 {
-		t.Fatalf("输出缺少 %q 标题", header)
+	if addedIdx < 0 || idx < 0 || addedIdx > idx {
+		t.Fatalf("分区标题顺序错误: added=%d advanced=%d", addedIdx, idx)
 	}
-	// 标题之后必须至少有一条高级命令（例如 label list），不能只有一行分组名
-	after := out[idx+len(header):]
-	if !strings.Contains(after, "tapd label list") {
-		t.Errorf("高级命令标题之后没有逐行展开的命令，实际输出:\n%s", after)
+	head, mid, tail := out[:addedIdx], out[addedIdx+len(addedHeader):idx], out[idx+len(header):]
+
+	// 既有分组的新子命令排在核心命令之后、高级命令之前
+	for _, cmd := range []string{"tapd story by-view", "tapd story secrets"} {
+		if !strings.Contains(mid, cmd) {
+			t.Errorf("新增子命令 %q 应排在新增子命令区", cmd)
+		}
+		if strings.Contains(head, cmd) {
+			t.Errorf("新增子命令 %q 不应混入核心命令区", cmd)
+		}
+		if strings.Contains(tail, cmd) {
+			t.Errorf("新增子命令 %q 不应出现在高级命令区", cmd)
+		}
 	}
-	// 核心命令必须在标题之前
-	if strings.Contains(out[:idx], "tapd label list") {
-		t.Error("高级命令不应出现在核心命令区")
+	// 高级命令标题之后必须逐行列出高级分组（例如 board、mini-item），不能只有标题
+	for _, cmd := range []string{"tapd board ", "tapd mini-item ", "tapd baseline "} {
+		if !strings.Contains(tail, cmd) {
+			t.Errorf("高级命令标题之后缺少 %q", cmd)
+		}
+	}
+	// 核心命令不能被推到子命令之后
+	if i, j := strings.Index(head, "tapd story list"), strings.Index(mid, "tapd story by-view"); i < 0 || j < 0 || i > len(head)-1 {
+		t.Errorf("核心命令 tapd story list 应在核心区，tapd story by-view 应在新增子命令区（core=%d added=%d）", i, j)
 	}
 }

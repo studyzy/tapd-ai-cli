@@ -183,8 +183,8 @@ func generateSkillContent(root *cobra.Command) string {
 
 // buildCommandReferenceMarkdown 从命令树动态生成 Markdown 格式的命令参考
 func buildCommandReferenceMarkdown(root *cobra.Command) string {
-	coreLines, advancedLines := buildSpecLines(root)
-	lines := append(coreLines, advancedLines...)
+	coreLines, addedLines, advancedLines := buildSpecLines(root)
+	lines := append(append(coreLines, addedLines...), advancedLines...)
 	var b strings.Builder
 	lastGroup := ""
 	for _, l := range lines {

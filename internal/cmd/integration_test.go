@@ -283,8 +283,8 @@ func TestIntegration_HelpOutputValid(t *testing.T) {
 	r, w, _ := os.Pipe()
 	os.Stdout = w
 
-	coreLines, advancedLines := buildSpecLines(rootCmd)
-	printSpecOutput(os.Stdout, rootCmd, coreLines, advancedLines)
+	coreLines, addedLines, advancedLines := buildSpecLines(rootCmd)
+	printSpecOutput(os.Stdout, rootCmd, coreLines, addedLines, advancedLines)
 
 	w.Close()
 	os.Stdout = old

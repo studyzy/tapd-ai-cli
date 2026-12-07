@@ -116,8 +116,8 @@ func init() {
 			defaultHelp(cmd, args)
 			return
 		}
-		coreLines, advancedLines := buildSpecLines(rootCmd)
-		printSpecOutput(os.Stdout, rootCmd, coreLines, advancedLines)
+		coreLines, addedLines, advancedLines := buildSpecLines(rootCmd)
+		printSpecOutput(os.Stdout, rootCmd, coreLines, addedLines, advancedLines)
 	})
 
 	rootCmd.PersistentFlags().StringVar(&flagWorkspaceID, "workspace-id", "", "指定工作区 ID（覆盖本地配置）")

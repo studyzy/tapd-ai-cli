@@ -40,16 +40,19 @@ func init() {
 	storyBatchUpdateCmd.Flags().StringVar(&flagOwner, "owner", "", "处理人")
 	storyBatchUpdateCmd.Flags().StringVar(&flagPriority, "priority", "", "优先级")
 	storyBatchUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "变更人")
+	storyBatchUpdateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段或任意字段（可重复，格式：key=value）")
 
 	bugBatchUpdateCmd.Flags().StringVar(&flagBatchIDs, "ids", "", "缺陷 ID 列表（逗号分隔，必需）")
 	bugBatchUpdateCmd.Flags().StringVar(&flagStatus, "status", "", "目标状态")
 	bugBatchUpdateCmd.Flags().StringVar(&flagOwner, "owner", "", "处理人")
 	bugBatchUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "变更人")
+	bugBatchUpdateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段或任意字段（可重复，格式：key=value）")
 
 	taskBatchUpdateCmd.Flags().StringVar(&flagBatchIDs, "ids", "", "任务 ID 列表（逗号分隔，必需）")
 	taskBatchUpdateCmd.Flags().StringVar(&flagStatus, "status", "", "目标状态")
 	taskBatchUpdateCmd.Flags().StringVar(&flagOwner, "owner", "", "处理人")
 	taskBatchUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "变更人")
+	taskBatchUpdateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段或任意字段（可重复，格式：key=value）")
 
 	storyCmd.AddCommand(storyBatchUpdateCmd)
 	bugCmd.AddCommand(bugBatchUpdateCmd)
@@ -69,11 +72,12 @@ func runStoryBatchUpdate(cmd *cobra.Command, args []string) error {
 	items := make([]model.BatchUpdateStoryItem, 0, len(ids))
 	for _, id := range ids {
 		item := model.BatchUpdateStoryItem{
-			ID:          strings.TrimSpace(id),
-			Status:      flagStatus,
-			Owner:       flagOwner,
-			Priority:    flagPriority,
-			CurrentUser: flagCurrentUser,
+			ID:           strings.TrimSpace(id),
+			Status:       flagStatus,
+			Owner:        flagOwner,
+			Priority:     flagPriority,
+			CurrentUser:  flagCurrentUser,
+			CustomFields: parseCustomFields(flagCustomField),
 		}
 		items = append(items, item)
 	}
@@ -109,6 +113,7 @@ func runBugBatchUpdate(cmd *cobra.Command, args []string) error {
 			Status:       flagStatus,
 			CurrentOwner: flagOwner,
 			CurrentUser:  flagCurrentUser,
+			CustomFields: parseCustomFields(flagCustomField),
 		}
 		items = append(items, item)
 	}
@@ -137,6 +142,7 @@ func runTaskBatchUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	ids := strings.Split(flagBatchIDs, ",")
+	customFields := parseCustomFields(flagCustomField)
 	items := make([]model.BatchUpdateTaskItem, 0, len(ids))
 	for _, id := range ids {
 		item := model.BatchUpdateTaskItem{
@@ -150,6 +156,11 @@ func runTaskBatchUpdate(cmd *cobra.Command, args []string) error {
 		}
 		if flagCurrentUser != "" {
 			item["current_user"] = flagCurrentUser
+		}
+		for k, v := range customFields {
+			if v != "" {
+				item[k] = v
+			}
 		}
 		items = append(items, item)
 	}

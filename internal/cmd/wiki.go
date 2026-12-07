@@ -85,6 +85,9 @@ func init() {
 	wikiUpdateCmd.Flags().StringVar(&flagWikiNote, "note", "", "新备注")
 	wikiUpdateCmd.Flags().StringVar(&flagParentWiki, "parent-wiki-id", "", "新父 Wiki ID")
 
+	// count 子命令
+	wikiCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
+
 	wikiCmd.AddCommand(wikiListCmd, wikiShowCmd, wikiCreateCmd, wikiUpdateCmd, wikiCountCmd)
 	rootCmd.AddCommand(wikiCmd)
 }
@@ -222,7 +225,7 @@ func runWikiCount(cmd *cobra.Command, args []string) error {
 	req := &model.CountWikisRequest{
 		WorkspaceID: flagWorkspaceID,
 	}
-	count, err := apiClient.CountWikis(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/tapd_wikis/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

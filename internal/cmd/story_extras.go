@@ -11,7 +11,10 @@ import (
 )
 
 var (
-	flagStoryLinkTargetID string
+	flagStoryLinkTargetID          string
+	flagStoryCopySyncFields        string
+	flagStoryCopyDstWorkitemTypeID string
+	flagStoryCopyNewStatus         string
 )
 
 // storyCopyCmd 复制需求
@@ -48,6 +51,9 @@ var storyLinkRemoveCmd = &cobra.Command{
 
 func init() {
 	storyCopyCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "新需求创建人")
+	storyCopyCmd.Flags().StringVar(&flagStoryCopySyncFields, "sync-fields", "", "需要同步的字段（逗号分隔）")
+	storyCopyCmd.Flags().StringVar(&flagStoryCopyDstWorkitemTypeID, "dst-workitem-type-id", "", "目标需求类别 ID")
+	storyCopyCmd.Flags().StringVar(&flagStoryCopyNewStatus, "new-status", "", "新需求状态")
 
 	storyLinkListCmd.Flags().StringVar(&flagChangeEntityID, "story-id", "", "需求 ID（必需）")
 	storyLinkAddCmd.Flags().StringVar(&flagChangeEntityID, "story-id", "", "源需求 ID（必需）")
@@ -62,10 +68,13 @@ func init() {
 func runStoryCopy(cmd *cobra.Command, args []string) error {
 	id := expandShortID(args[0], flagWorkspaceID)
 	req := &model.CopyStoryRequest{
-		WorkspaceID:    flagWorkspaceID,
-		SrcStoryID:     id,
-		DstWorkspaceID: flagWorkspaceID,
-		NewCreator:     flagCurrentUser,
+		WorkspaceID:       flagWorkspaceID,
+		SrcStoryID:        id,
+		DstWorkspaceID:    flagWorkspaceID,
+		SyncFields:        flagStoryCopySyncFields,
+		DstWorkitemTypeID: flagStoryCopyDstWorkitemTypeID,
+		NewCreator:        flagCurrentUser,
+		NewStatus:         flagStoryCopyNewStatus,
 	}
 	result, err := apiClient.CopyStory(context.Background(), req)
 	if err != nil {

@@ -2,7 +2,6 @@
 package cmd
 
 import (
-	"context"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -25,6 +24,7 @@ var reportListCmd = &cobra.Command{
 func init() {
 	reportListCmd.Flags().IntVar(&flagLimit, "limit", 30, "返回数量限制")
 	reportListCmd.Flags().IntVar(&flagPage, "page", 1, "页码")
+	reportListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	reportCmd.AddCommand(reportListCmd)
 	rootCmd.AddCommand(reportCmd)
@@ -36,7 +36,7 @@ func runReportList(cmd *cobra.Command, args []string) error {
 		Limit:       flagLimit,
 		Page:        flagPage,
 	}
-	data, err := apiClient.GetWorkspaceReports(context.Background(), req)
+	data, err := listWithFilters[model.WorkspaceReport](cmdContext(cmd), apiClient, "/workspace_reports", req.ToParams(), flagFilter, "WorkspaceReport")
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

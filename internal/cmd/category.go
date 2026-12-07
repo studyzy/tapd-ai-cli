@@ -53,6 +53,10 @@ func init() {
 
 	categoryUpdateCmd.Flags().StringVar(&flagName, "name", "", "分类名称")
 	categoryUpdateCmd.Flags().StringVar(&flagDescription, "description", "", "分类描述")
+	categoryUpdateCmd.Flags().StringVar(&flagParentID, "parent-id", "", "父分类 ID")
+
+	// count 子命令
+	categoryCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	categoryCmd.AddCommand(categoryListCmd, categoryCreateCmd, categoryUpdateCmd, categoryCountCmd)
 	rootCmd.AddCommand(categoryCmd)
@@ -111,6 +115,7 @@ func runCategoryUpdate(cmd *cobra.Command, args []string) error {
 		ID:          categoryID,
 		Name:        flagName,
 		Description: flagDescription,
+		ParentID:    flagParentID,
 	}
 
 	category, err := apiClient.UpdateStoryCategory(context.Background(), req)
@@ -127,7 +132,7 @@ func runCategoryCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 	}
 
-	count, err := apiClient.CountStoryCategories(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/story_categories/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

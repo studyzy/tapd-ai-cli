@@ -115,6 +115,7 @@ func init() {
 	taskListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	taskCountCmd.Flags().StringVar(&flagStatus, "status", "", "按状态筛选（open/progressing/done）")
+	taskCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	taskTodoCmd.Flags().IntVar(&flagLimit, "limit", 10, "返回数量限制")
 	taskTodoCmd.Flags().IntVar(&flagPage, "page", 1, "页码")
@@ -149,10 +150,7 @@ func runTaskList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	total, _ := apiClient.CountTasks(context.Background(), &model.CountTasksRequest{
-		WorkspaceID: flagWorkspaceID,
-		Status:      flagStatus,
-	})
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/tasks/count", dropListOnlyParams(req.ToParams()), flagFilter)
 
 	resp := &model.ListResponse{
 		Items:   tasks,
@@ -262,7 +260,7 @@ func runTaskCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Status:      flagStatus,
 	}
-	count, err := apiClient.CountTasks(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/tasks/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

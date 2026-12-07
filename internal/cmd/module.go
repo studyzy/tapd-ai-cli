@@ -55,6 +55,9 @@ func init() {
 	moduleUpdateCmd.Flags().StringVar(&flagDescription, "description", "", "新描述")
 	moduleUpdateCmd.Flags().StringVar(&flagOwner, "owner", "", "新负责人")
 
+	// count 子命令
+	moduleCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
+
 	moduleCmd.AddCommand(moduleListCmd, moduleCreateCmd, moduleUpdateCmd, moduleCountCmd)
 	rootCmd.AddCommand(moduleCmd)
 }
@@ -76,7 +79,7 @@ func runModuleList(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Name:        flagName,
 	}
-	total, _ := apiClient.CountModules(context.Background(), countReq)
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/modules/count", countReq.ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   modules,
 		Total:   total,
@@ -131,7 +134,7 @@ func runModuleCount(cmd *cobra.Command, args []string) error {
 	req := &model.CountModulesRequest{
 		WorkspaceID: flagWorkspaceID,
 	}
-	count, err := apiClient.CountModules(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/modules/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

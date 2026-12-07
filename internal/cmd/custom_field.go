@@ -56,7 +56,7 @@ var workitemTypeListCmd = &cobra.Command{
 }
 
 func init() {
-	customFieldListCmd.Flags().StringVar(&flagEntityType, "entity-type", "", "类型（stories|tasks|iterations|tcases，必需）")
+	customFieldListCmd.Flags().StringVar(&flagEntityType, "entity-type", "", "类型（stories|tasks|iterations|tcases|bugs，必需）")
 	customFieldListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 	customFieldCmd.AddCommand(customFieldListCmd)
 	rootCmd.AddCommand(customFieldCmd)
@@ -76,15 +76,15 @@ func runCustomFieldList(cmd *cobra.Command, args []string) error {
 	if flagEntityType == "" {
 		output.PrintError(os.Stderr, "missing_parameter",
 			"--entity-type is required",
-			"Usage: tapd custom-field list --entity-type <stories|tasks|iterations|tcases>")
+			"Usage: tapd custom-field list --entity-type <stories|tasks|iterations|tcases|bugs>")
 		os.Exit(output.ExitParamError)
 		return nil
 	}
 
-	validTypes := map[string]bool{"stories": true, "tasks": true, "iterations": true, "tcases": true}
+	validTypes := map[string]bool{"stories": true, "tasks": true, "iterations": true, "tcases": true, "bugs": true}
 	if !validTypes[flagEntityType] {
 		output.PrintError(os.Stderr, "invalid_parameter",
-			fmt.Sprintf("invalid entity type: %s, must be one of stories/tasks/iterations/tcases", flagEntityType), "")
+			fmt.Sprintf("invalid entity type: %s, must be one of stories/tasks/iterations/tcases/bugs", flagEntityType), "")
 		os.Exit(output.ExitParamError)
 		return nil
 	}
@@ -94,7 +94,12 @@ func runCustomFieldList(cmd *cobra.Command, args []string) error {
 		EntityType:  flagEntityType,
 	}
 
-	data, err := listWithFilters[model.CustomFieldConfig](cmdContext(cmd), apiClient, "/"+flagEntityType+"/custom_fields_settings", req.ToParams(), flagFilter, "CustomFieldConfig")
+	// 缺陷自定义字段配置使用独立的接口路径
+	endpoint := "/" + flagEntityType + "/custom_fields_settings"
+	if flagEntityType == "bugs" {
+		endpoint = "/bugs/custom_fields_settings"
+	}
+	data, err := listWithFilters[model.CustomFieldConfig](cmdContext(cmd), apiClient, endpoint, req.ToParams(), flagFilter, "CustomFieldConfig")
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)
@@ -132,8 +137,11 @@ func runStoryFieldInfo(cmd *cobra.Command, args []string) error {
 }
 
 func runWorkitemTypeList(cmd *cobra.Command, args []string) error {
-	req := &model.WorkspaceIDRequest{
+	req := &model.GetWorkitemTypesRequest{
 		WorkspaceID: flagWorkspaceID,
+		Name:        flagName,
+		Limit:       flagLimit,
+		Page:        flagPage,
 	}
 
 	data, err := listWithFilters[model.WorkitemType](cmdContext(cmd), apiClient, "/workitem_types", req.ToParams(), flagFilter, "WorkitemType")

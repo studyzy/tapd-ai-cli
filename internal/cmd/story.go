@@ -13,27 +13,29 @@ import (
 )
 
 var (
-	flagStatus      string
-	flagOwner       string
-	flagIterationID string
-	flagLimit       int
-	flagPage        int
-	flagName        string
-	flagDescription string
-	flagDescFile    string
-	flagPriority    string
-	flagParentID    string
-	flagLabel       string
-	flagCC          string
-	flagDeveloper   string
-	flagCategoryID  string
-	flagBegin       string
-	flagDue         string
-	flagModule      string
-	flagResolution  string
-	flagEffort      string
-	flagCustomField []string
-	flagFields      string
+	flagStatus              string
+	flagOwner               string
+	flagIterationID         string
+	flagLimit               int
+	flagPage                int
+	flagName                string
+	flagDescription         string
+	flagDescFile            string
+	flagPriority            string
+	flagParentID            string
+	flagLabel               string
+	flagCC                  string
+	flagDeveloper           string
+	flagCategoryID          string
+	flagBegin               string
+	flagDue                 string
+	flagModule              string
+	flagResolution          string
+	flagEffort              string
+	flagCustomField         []string
+	flagFields              string
+	flagTemplatedID         string
+	flagStoryWorkitemTypeID string
 )
 
 // storyCmd 是 story 父命令
@@ -116,6 +118,8 @@ func init() {
 	storyCreateCmd.Flags().StringVar(&flagBegin, "begin", "", "预计开始日期（格式：2006-01-02）")
 	storyCreateCmd.Flags().StringVar(&flagDue, "due", "", "预计结束日期（格式：2006-01-02）")
 	storyCreateCmd.Flags().StringVar(&flagLabel, "label", "", "标签（多个以竖线分隔）")
+	storyCreateCmd.Flags().StringVar(&flagTemplatedID, "templated-id", "", "需求模板 ID（可用 story template list 查询）")
+	storyCreateCmd.Flags().StringVar(&flagStoryWorkitemTypeID, "workitem-type-id", "", "需求类别 ID")
 	storyCreateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
 
 	storyUpdateCmd.Flags().StringVar(&flagName, "name", "", "新标题")
@@ -132,11 +136,14 @@ func init() {
 	storyUpdateCmd.Flags().StringVar(&flagBegin, "begin", "", "新预计开始日期（格式：2006-01-02）")
 	storyUpdateCmd.Flags().StringVar(&flagDue, "due", "", "新预计结束日期（格式：2006-01-02）")
 	storyUpdateCmd.Flags().StringVar(&flagLabel, "label", "", "新标签（多个以竖线分隔）")
+	storyUpdateCmd.Flags().StringVar(&flagModule, "module", "", "新模块")
+	storyUpdateCmd.Flags().StringVar(&flagEffort, "effort", "", "新预估工时")
 	storyUpdateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
 
 	storyListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	storyCountCmd.Flags().StringVar(&flagStatus, "status", "", "按状态筛选（用 workflow status-map 查询可用值）")
+	storyCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	storyTodoCmd.Flags().IntVar(&flagLimit, "limit", 10, "返回数量限制")
 	storyTodoCmd.Flags().IntVar(&flagPage, "page", 1, "页码")
@@ -171,10 +178,7 @@ func runStoryList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	total, _ := apiClient.CountStories(context.Background(), &model.CountStoriesRequest{
-		WorkspaceID: flagWorkspaceID,
-		Status:      flagStatus,
-	})
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/stories/count", dropListOnlyParams(req.ToParams()), flagFilter)
 
 	resp := &model.ListResponse{
 		Items:   stories,
@@ -218,21 +222,23 @@ func runStoryCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	req := &model.CreateStoryRequest{
-		WorkspaceID:   flagWorkspaceID,
-		Name:          flagName,
-		Description:   description,
-		Owner:         flagOwner,
-		Creator:       ensureNick(),
-		PriorityLabel: flagPriority,
-		IterationID:   flagIterationID,
-		ParentID:      flagParentID,
-		Developer:     flagDeveloper,
-		CC:            flagCC,
-		CategoryID:    flagCategoryID,
-		Begin:         flagBegin,
-		Due:           flagDue,
-		Label:         flagLabel,
-		CustomFields:  parseCustomFields(flagCustomField),
+		WorkspaceID:    flagWorkspaceID,
+		Name:           flagName,
+		Description:    description,
+		Owner:          flagOwner,
+		Creator:        ensureNick(),
+		PriorityLabel:  flagPriority,
+		IterationID:    flagIterationID,
+		ParentID:       flagParentID,
+		Developer:      flagDeveloper,
+		CC:             flagCC,
+		CategoryID:     flagCategoryID,
+		Begin:          flagBegin,
+		Due:            flagDue,
+		Label:          flagLabel,
+		TemplatedID:    flagTemplatedID,
+		WorkitemTypeID: flagStoryWorkitemTypeID,
+		CustomFields:   parseCustomFields(flagCustomField),
 	}
 	story, err := apiClient.CreateStory(context.Background(), req)
 	if err != nil {
@@ -269,6 +275,8 @@ func runStoryUpdate(cmd *cobra.Command, args []string) error {
 		Begin:         flagBegin,
 		Due:           flagDue,
 		Label:         flagLabel,
+		Module:        flagModule,
+		Effort:        flagEffort,
 		CustomFields:  parseCustomFields(flagCustomField),
 	}
 	story, err := apiClient.UpdateStory(context.Background(), req)
@@ -285,7 +293,7 @@ func runStoryCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Status:      flagStatus,
 	}
-	count, err := apiClient.CountStories(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/stories/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

@@ -120,6 +120,7 @@ func init() {
 	bugListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	bugCountCmd.Flags().StringVar(&flagStatus, "status", "", "按状态筛选（用 workflow status-map 查询可用值）")
+	bugCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	bugTodoCmd.Flags().IntVar(&flagLimit, "limit", 10, "返回数量限制")
 	bugTodoCmd.Flags().IntVar(&flagPage, "page", 1, "页码")
@@ -156,10 +157,7 @@ func runBugList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	total, _ := apiClient.CountBugs(context.Background(), &model.CountBugsRequest{
-		WorkspaceID: flagWorkspaceID,
-		Status:      flagStatus,
-	})
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/bugs/count", dropListOnlyParams(req.ToParams()), flagFilter)
 
 	resp := &model.ListResponse{
 		Items:   bugs,
@@ -283,7 +281,7 @@ func runBugCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Status:      flagStatus,
 	}
-	count, err := apiClient.CountBugs(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/bugs/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

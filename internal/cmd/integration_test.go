@@ -311,6 +311,10 @@ func TestIntegration_HelpOutputValid(t *testing.T) {
 			t.Errorf("help output should contain %q", cmd)
 		}
 	}
+	// 高级命令只列分组名，不再逐行展开
+	if !strings.Contains(output, "高级命令") {
+		t.Error("help output should contain advanced group section")
+	}
 	outputLines := strings.Split(strings.TrimSpace(output), "\n")
 	t.Logf("help output contains %d lines", len(outputLines))
 }

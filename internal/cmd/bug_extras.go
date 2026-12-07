@@ -3,6 +3,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -11,8 +12,10 @@ import (
 )
 
 var (
-	flagBugLinkTargetIDs string
-	flagBugLinkIDs       string
+	flagBugLinkTargetIDs   string
+	flagBugLinkIDs         string
+	flagBugCopySyncFields  string
+	flagBugCopyCurrentUser string
 )
 
 // bugCopyCmd 复制缺陷
@@ -67,7 +70,8 @@ var bugTemplateListCmd = &cobra.Command{
 }
 
 func init() {
-	bugCopyCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人")
+	bugCopyCmd.Flags().StringVar(&flagBugCopySyncFields, "sync-fields", "", "需要同步的字段（逗号分隔）")
+	bugCopyCmd.Flags().StringVar(&flagBugCopyCurrentUser, "current-user", "", "操作人（缺陷复制接口的 current_user 参数）")
 
 	bugLinkListCmd.Flags().StringVar(&flagChangeEntityID, "bug-id", "", "缺陷 ID（必需）")
 	bugLinkAddCmd.Flags().StringVar(&flagChangeEntityID, "bug-id", "", "缺陷 ID（必需）")
@@ -88,6 +92,23 @@ func runBugCopy(cmd *cobra.Command, args []string) error {
 		WorkspaceID:    flagWorkspaceID,
 		SrcBugID:       id,
 		DstWorkspaceID: flagWorkspaceID,
+		SyncFields:     flagBugCopySyncFields,
+	}
+	// 当前 SDK 的 CopyBugRequest 还没有 current_user 字段，先由 --filter 透传给 /bugs/copy_bug，
+	// 避免 --current-user 变成无效参数；SDK 补齐字段后改回强类型请求。
+	if flagBugCopyCurrentUser != "" {
+		data, err := doGetAny(context.Background(), apiClient, "/bugs/copy_bug", req.ToParams(),
+			[]string{"current_user=" + flagBugCopyCurrentUser})
+		if err != nil {
+			output.PrintError(os.Stderr, "api_error", err.Error(), "")
+			os.Exit(output.ExitAPIError)
+			return nil
+		}
+		result, ok := unwrapBug(data)
+		if !ok {
+			return output.PrintJSON(os.Stdout, json.RawMessage(data), !flagPretty)
+		}
+		return printSuccessResponse(result.ID, "", flagWorkspaceID)
 	}
 	result, err := apiClient.CopyBug(context.Background(), req)
 	if err != nil {
@@ -96,6 +117,23 @@ func runBugCopy(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 	return output.PrintJSON(os.Stdout, result, !flagPretty)
+}
+
+// unwrapBug 从复制接口的返回中取出首个缺陷（可能是 {"Bug":{...}} 或 {"Bug":[{...}]}）
+func unwrapBug(data []byte) (model.Bug, bool) {
+	var one struct {
+		Bug model.Bug `json:"Bug"`
+	}
+	if err := json.Unmarshal(data, &one); err == nil && one.Bug.ID != "" {
+		return one.Bug, true
+	}
+	var many struct {
+		Bug []model.Bug `json:"Bug"`
+	}
+	if err := json.Unmarshal(data, &many); err == nil && len(many.Bug) > 0 {
+		return many.Bug[0], true
+	}
+	return model.Bug{}, false
 }
 
 func runBugLinkList(cmd *cobra.Command, args []string) error {

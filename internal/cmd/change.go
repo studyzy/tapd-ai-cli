@@ -42,6 +42,7 @@ func init() {
 
 	changeCountCmd.Flags().StringVar(&flagChangeType, "type", "", "实体类型（story|bug|task，必需）")
 	changeCountCmd.Flags().StringVar(&flagChangeEntityID, "entity-id", "", "实体 ID")
+	changeCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	changeCmd.AddCommand(changeListCmd, changeCountCmd)
 	rootCmd.AddCommand(changeCmd)
@@ -92,7 +93,7 @@ func listStoryChanges(ctx context.Context) error {
 		WorkspaceID: flagWorkspaceID,
 		StoryID:     flagChangeEntityID,
 	}
-	total, _ := apiClient.CountStoryChanges(ctx, countReq)
+	total, _ := countWithFilters(ctx, apiClient, "/story_changes/count", countReq.ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   changes,
 		Total:   total,
@@ -120,7 +121,7 @@ func listBugChanges(ctx context.Context) error {
 		WorkspaceID: flagWorkspaceID,
 		BugID:       flagChangeEntityID,
 	}
-	total, _ := apiClient.CountBugChanges(ctx, countReq)
+	total, _ := countWithFilters(ctx, apiClient, "/bug_changes/count", countReq.ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   changes,
 		Total:   total,
@@ -148,7 +149,7 @@ func listTaskChanges(ctx context.Context) error {
 		WorkspaceID: flagWorkspaceID,
 		TaskID:      flagChangeEntityID,
 	}
-	total, _ := apiClient.CountTaskChanges(ctx, countReq)
+	total, _ := countWithFilters(ctx, apiClient, "/task_changes/count", countReq.ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   changes,
 		Total:   total,
@@ -203,20 +204,23 @@ func runChangeCount(cmd *cobra.Command, args []string) error {
 
 	switch flagChangeType {
 	case "story":
-		count, err = apiClient.CountStoryChanges(ctx, &model.CountStoryChangesRequest{
+		req := &model.CountStoryChangesRequest{
 			WorkspaceID: flagWorkspaceID,
 			StoryID:     flagChangeEntityID,
-		})
+		}
+		count, err = countWithFilters(ctx, apiClient, "/story_changes/count", req.ToParams(), flagFilter)
 	case "bug":
-		count, err = apiClient.CountBugChanges(ctx, &model.CountBugChangesRequest{
+		req := &model.CountBugChangesRequest{
 			WorkspaceID: flagWorkspaceID,
 			BugID:       flagChangeEntityID,
-		})
+		}
+		count, err = countWithFilters(ctx, apiClient, "/bug_changes/count", req.ToParams(), flagFilter)
 	case "task":
-		count, err = apiClient.CountTaskChanges(ctx, &model.CountTaskChangesRequest{
+		req := &model.CountTaskChangesRequest{
 			WorkspaceID: flagWorkspaceID,
 			TaskID:      flagChangeEntityID,
-		})
+		}
+		count, err = countWithFilters(ctx, apiClient, "/task_changes/count", req.ToParams(), flagFilter)
 	default:
 		output.PrintError(os.Stderr, "invalid_parameter",
 			"--type must be one of: story, bug, task",

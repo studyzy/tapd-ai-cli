@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	tapd "github.com/studyzy/tapd-sdk-go"
 )
 
@@ -105,6 +107,26 @@ func resetFlags() {
 	flagTxDesignUid = ""
 	flagTxDesignKind = ""
 	flagTxDesignName = ""
+
+	// story/task/tcase/iteration/feature 补充 flags
+	flagTemplatedID = ""
+	flagStoryWorkitemTypeID = ""
+	flagTCaseCategoryID = ""
+	flagFeatureOwner = ""
+	flagIterationCustomField = nil
+
+	// --filter 为共享全局变量，避免测试间互相干扰
+	flagFilter = nil
+	clearChangedFlags(rootCmd)
+}
+
+// clearChangedFlags 清除命令树中所有标志的 Changed 状态。
+// flag 变量被直接赋值时 Changed 不会跟着变，后续命令会把它当成"用户已显式传入"而误用旧值。
+func clearChangedFlags(cmd *cobra.Command) {
+	cmd.Flags().VisitAll(func(f *pflag.Flag) { f.Changed = false })
+	for _, child := range cmd.Commands() {
+		clearChangedFlags(child)
+	}
 }
 
 // setupMockServer 创建 mock HTTP server，根据请求路径返回对应的 JSON

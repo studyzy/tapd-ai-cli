@@ -88,6 +88,7 @@ func init() {
 	timesheetCountCmd.Flags().StringVar(&flagTimesheetEntityType, "entity-type", "", "实体类型（story|task|bug）")
 	timesheetCountCmd.Flags().StringVar(&flagTimesheetEntityID, "entity-id", "", "实体 ID")
 	timesheetCountCmd.Flags().StringVar(&flagTimesheetOwner, "owner", "", "按工时填写人筛选")
+	timesheetCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	// delete 子命令
 	timesheetDeleteCmd.Flags().StringVar(&flagTimesheetEntityType, "entity-type", "", "实体类型（story|task|bug，必需）")
@@ -181,7 +182,7 @@ func runTimesheetCount(cmd *cobra.Command, args []string) error {
 		EntityID:    flagTimesheetEntityID,
 		Owner:       flagTimesheetOwner,
 	}
-	count, err := apiClient.CountTimesheets(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/timesheets/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

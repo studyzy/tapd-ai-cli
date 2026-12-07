@@ -20,6 +20,7 @@ var (
 	flagTCaseType         string
 	flagTCaseCreator      string
 	flagTCasesJSON        string
+	flagTCaseCategoryID   string
 )
 
 // tcaseCmd 是 tcase 父命令
@@ -69,6 +70,8 @@ func init() {
 	tcaseCreateCmd.Flags().StringVar(&flagTCaseType, "type", "", "用例类型（functional/performance/other）")
 	tcaseCreateCmd.Flags().StringVar(&flagPriority, "priority", "", "用例等级（high/medium/low）")
 	tcaseCreateCmd.Flags().StringVar(&flagTCaseCreator, "creator", "", "创建人")
+	tcaseCreateCmd.Flags().StringVar(&flagTCaseCategoryID, "category-id", "", "用例目录 ID")
+	tcaseCreateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
 
 	tcaseListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
@@ -78,6 +81,9 @@ func init() {
 	tcaseUpdateCmd.Flags().StringVar(&flagTCaseSteps, "steps", "", "用例步骤")
 	tcaseUpdateCmd.Flags().StringVar(&flagTCaseExpectation, "expectation", "", "预期结果")
 	tcaseUpdateCmd.Flags().StringVar(&flagPriority, "priority", "", "用例等级（high/medium/low）")
+	tcaseUpdateCmd.Flags().StringVar(&flagTCaseCategoryID, "category-id", "", "用例目录 ID")
+	tcaseUpdateCmd.Flags().StringVar(&flagTCaseType, "type", "", "用例类型（functional/performance/other）")
+	tcaseUpdateCmd.Flags().StringArrayVar(&flagCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
 
 	tcaseBatchCreateCmd.Flags().StringVar(&flagTCasesJSON, "tcases", "", "测试用例 JSON 数组（必需）")
 
@@ -90,6 +96,7 @@ func runTCaseList(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Status:      flagStatus,
 		Priority:    flagPriority,
+		Creator:     flagTCaseCreator,
 		Limit:       flagLimit,
 		Page:        flagPage,
 	}
@@ -101,11 +108,7 @@ func runTCaseList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	countReq := &model.CountTCasesRequest{
-		WorkspaceID: flagWorkspaceID,
-		Status:      flagStatus,
-	}
-	total, _ := apiClient.CountTCases(context.Background(), countReq)
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/tcases/count", dropListOnlyParams(req.ToParams()), flagFilter)
 
 	resp := &model.ListResponse{
 		Items:   tcases,
@@ -128,13 +131,17 @@ func runTCaseCreate(cmd *cobra.Command, args []string) error {
 
 	req := &model.CreateTCaseRequest{
 		WorkspaceID:  flagWorkspaceID,
+		ID:           flagTCaseID,
 		Name:         flagName,
+		CategoryID:   flagTCaseCategoryID,
+		Status:       flagStatus,
 		Precondition: flagTCasePrecondition,
 		Steps:        flagTCaseSteps,
 		Expectation:  flagTCaseExpectation,
 		Type:         flagTCaseType,
 		Priority:     flagPriority,
 		Creator:      flagTCaseCreator,
+		CustomFields: parseCustomFields(flagCustomField),
 	}
 
 	result, err := apiClient.CreateTCase(context.Background(), req)
@@ -189,11 +196,14 @@ func runTCaseUpdate(cmd *cobra.Command, args []string) error {
 		WorkspaceID:  flagWorkspaceID,
 		ID:           args[0],
 		Name:         flagName,
+		CategoryID:   flagTCaseCategoryID,
 		Status:       flagStatus,
 		Precondition: flagTCasePrecondition,
 		Steps:        flagTCaseSteps,
 		Expectation:  flagTCaseExpectation,
+		Type:         flagTCaseType,
 		Priority:     flagPriority,
+		CustomFields: parseCustomFields(flagCustomField),
 	}
 	result, err := apiClient.UpdateTCase(context.Background(), req)
 	if err != nil {

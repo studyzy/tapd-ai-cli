@@ -43,6 +43,7 @@ var releaseCountCmd = &cobra.Command{
 
 func init() {
 	releaseListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
+	releaseCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	releaseCreateCmd.Flags().StringVar(&flagName, "name", "", "发布计划名称（必需）")
 	releaseCreateCmd.Flags().StringVar(&flagStartDate, "startdate", "", "开始日期（格式：2006-01-02，必需）")
@@ -53,6 +54,7 @@ func init() {
 	releaseUpdateCmd.Flags().StringVar(&flagStatus, "status", "", "状态")
 	releaseUpdateCmd.Flags().StringVar(&flagStartDate, "startdate", "", "开始日期（格式：2006-01-02）")
 	releaseUpdateCmd.Flags().StringVar(&flagEndDate, "enddate", "", "结束日期（格式：2006-01-02）")
+	releaseUpdateCmd.Flags().StringVar(&flagDescription, "description", "", "描述")
 
 	releaseCmd.AddCommand(releaseListCmd, releaseCreateCmd, releaseUpdateCmd, releaseCountCmd)
 	rootCmd.AddCommand(releaseCmd)
@@ -105,6 +107,7 @@ func runReleaseUpdate(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		ID:          releaseID,
 		Name:        flagName,
+		Description: flagDescription,
 		Status:      flagStatus,
 		StartDate:   flagStartDate,
 		EndDate:     flagEndDate,
@@ -124,7 +127,7 @@ func runReleaseCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 	}
 
-	count, err := apiClient.CountReleases(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/new_releases/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

@@ -11,11 +11,15 @@ import (
 )
 
 var (
-	flagStartDate   string
-	flagEndDate     string
-	flagCreator     string
-	flagCurrentUser string
-	flagLockTypes   string
+	flagStartDate               string
+	flagEndDate                 string
+	flagCreator                 string
+	flagCurrentUser             string
+	flagLockTypes               string
+	flagIterationCustomField    []string
+	flagIterationWorkitemTypeID string
+	flagIterationPlanAppID      string
+	flagIterationEntityType     string
 )
 
 // iterationCmd 是 iteration 父命令
@@ -79,17 +83,23 @@ func init() {
 	iterationCreateCmd.Flags().StringVar(&flagStatus, "status", "", "状态（open/done，默认 open）")
 	iterationCreateCmd.Flags().StringVar(&flagLabel, "label", "", "标签（多个以竖线分隔）")
 	iterationCreateCmd.Flags().StringVar(&flagParentID, "parent-id", "", "上层计划 ID")
+	iterationCreateCmd.Flags().StringVar(&flagIterationWorkitemTypeID, "workitem-type-id", "", "迭代类别 ID")
+	iterationCreateCmd.Flags().StringVar(&flagIterationPlanAppID, "plan-app-id", "", "计划应用 ID")
+	iterationCreateCmd.Flags().StringVar(&flagIterationEntityType, "entity-type", "", "实体类型（iteration/release）")
 
+	iterationCreateCmd.Flags().StringArrayVar(&flagIterationCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
 	iterationUpdateCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "变更人（必需）")
 	iterationUpdateCmd.Flags().StringVar(&flagName, "name", "", "新标题")
 	iterationUpdateCmd.Flags().StringVar(&flagStartDate, "startdate", "", "新开始日期（格式：2006-01-02）")
 	iterationUpdateCmd.Flags().StringVar(&flagEndDate, "enddate", "", "新结束日期（格式：2006-01-02）")
 	iterationUpdateCmd.Flags().StringVar(&flagDescription, "description", "", "新描述")
 	iterationUpdateCmd.Flags().StringVar(&flagStatus, "status", "", "新状态（open/done）")
+	iterationUpdateCmd.Flags().StringArrayVar(&flagIterationCustomField, "custom-field", nil, "自定义字段（可重复，格式：key=value）")
 
 	iterationListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	iterationCountCmd.Flags().StringVar(&flagStatus, "status", "", "按状态筛选（open/done）")
+	iterationCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	iterationLockCmd.Flags().StringVar(&flagLockTypes, "lock-types", "", "锁定对象（__ALL_STORY__/__ALL_BUG__，多个以逗号分隔）")
 
@@ -115,10 +125,7 @@ func runIterationList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	total, _ := apiClient.CountIterations(context.Background(), &model.CountIterationsRequest{
-		WorkspaceID: flagWorkspaceID,
-		Status:      flagStatus,
-	})
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/iterations/count", dropListOnlyParams(req.ToParams()), flagFilter)
 
 	resp := &model.ListResponse{
 		Items:   iterations,
@@ -153,15 +160,19 @@ func runIterationCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	req := &model.CreateIterationRequest{
-		WorkspaceID: flagWorkspaceID,
-		Name:        flagName,
-		StartDate:   flagStartDate,
-		EndDate:     flagEndDate,
-		Creator:     flagCreator,
-		Description: flagDescription,
-		Status:      flagStatus,
-		Label:       flagLabel,
-		ParentID:    flagParentID,
+		WorkspaceID:    flagWorkspaceID,
+		Name:           flagName,
+		StartDate:      flagStartDate,
+		EndDate:        flagEndDate,
+		Creator:        flagCreator,
+		WorkitemTypeID: flagIterationWorkitemTypeID,
+		PlanAppID:      flagIterationPlanAppID,
+		EntityType:     flagIterationEntityType,
+		ParentID:       flagParentID,
+		Description:    flagDescription,
+		Status:         flagStatus,
+		Label:          flagLabel,
+		CustomFields:   parseCustomFields(flagIterationCustomField),
 	}
 	iteration, err := apiClient.CreateIteration(context.Background(), req)
 	if err != nil {
@@ -180,14 +191,15 @@ func runIterationUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	req := &model.UpdateIterationRequest{
-		WorkspaceID: flagWorkspaceID,
-		ID:          args[0],
-		CurrentUser: flagCurrentUser,
-		Name:        flagName,
-		StartDate:   flagStartDate,
-		EndDate:     flagEndDate,
-		Description: flagDescription,
-		Status:      flagStatus,
+		WorkspaceID:  flagWorkspaceID,
+		ID:           args[0],
+		CurrentUser:  flagCurrentUser,
+		Name:         flagName,
+		StartDate:    flagStartDate,
+		EndDate:      flagEndDate,
+		Description:  flagDescription,
+		Status:       flagStatus,
+		CustomFields: parseCustomFields(flagIterationCustomField),
 	}
 	iteration, err := apiClient.UpdateIteration(context.Background(), req)
 	if err != nil {
@@ -203,7 +215,7 @@ func runIterationCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Status:      flagStatus,
 	}
-	count, err := apiClient.CountIterations(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/iterations/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

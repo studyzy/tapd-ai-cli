@@ -3,6 +3,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -301,11 +302,9 @@ func parseFilters(fields []string) map[string]string {
 	return m
 }
 
-// listWithFilters 是一个泛型辅助函数，用于 list 命令支持 --filter 参数。
-// 它将 request struct 的 ToParams() 结果与 --filter 解析出的额外参数合并到新 map，
-// 然后通过 SDK 的 DoGet 方法直接发送请求，再用 ParseList 解析 TAPD 包装响应。
-// 注意：不会修改传入的 params map；filter 值会覆盖同名 params 键。
-func listWithFilters[T any](ctx context.Context, client *tapd.Client, endpoint string, params map[string]string, filters []string, wrapperKey string) ([]T, error) {
+// mergeFilterParams 将 --filter 解析出的额外参数合并到新 map。
+// 不会修改传入的 params map；filter 值会覆盖同名 params 键。
+func mergeFilterParams(params map[string]string, filters []string) map[string]string {
 	merged := make(map[string]string, len(params)+len(filters))
 	for k, v := range params {
 		merged[k] = v
@@ -313,9 +312,71 @@ func listWithFilters[T any](ctx context.Context, client *tapd.Client, endpoint s
 	for k, v := range parseFilters(filters) {
 		merged[k] = v
 	}
-	data, err := client.DoGet(ctx, endpoint, merged)
+	return merged
+}
+
+// listWithFilters 是一个泛型辅助函数，用于 list 命令支持 --filter 参数。
+// 它将 request struct 的 ToParams() 结果与 --filter 解析出的额外参数合并到新 map，
+// 然后通过 SDK 的 DoGet 方法直接发送请求，再用 ParseList 解析 TAPD 包装响应。
+func listWithFilters[T any](ctx context.Context, client *tapd.Client, endpoint string, params map[string]string, filters []string, wrapperKey string) ([]T, error) {
+	data, err := client.DoGet(ctx, endpoint, mergeFilterParams(params, filters))
 	if err != nil {
 		return nil, err
 	}
 	return tapd.ParseList[T](data, wrapperKey)
+}
+
+// countWithFilters 发送支持 --filter 的计数请求，返回 TAPD {"count": N} 响应中的数量。
+// SDK 的 CountXxx 方法只接受强类型 request struct，无法透传任意 API 参数；
+// 这里与 listWithFilters 一样走 SDK 导出的 DoGet，保证 list 与 count 使用同一套参数。
+func countWithFilters(ctx context.Context, client *tapd.Client, endpoint string, params map[string]string, filters []string) (int, error) {
+	data, err := client.DoGet(ctx, endpoint, mergeFilterParams(params, filters))
+	if err != nil {
+		return 0, err
+	}
+	var result map[string]int
+	if err := json.Unmarshal(data, &result); err != nil {
+		return 0, fmt.Errorf("failed to parse count response: %w", err)
+	}
+	count, ok := result["count"]
+	if !ok {
+		return 0, fmt.Errorf("unexpected count response format: missing 'count' key")
+	}
+	return count, nil
+}
+
+// listOnlyParams 是只对列表接口有意义、计数接口不接受的分页/展示参数
+var listOnlyParams = map[string]bool{
+	"fields": true,
+	"order":  true,
+	"page":   true,
+	"limit":  true,
+}
+
+// dropListOnlyParams 复制并剔除列表专用参数，不修改入参
+func dropListOnlyParams(params map[string]string) map[string]string {
+	out := make(map[string]string, len(params))
+	for k, v := range params {
+		if !listOnlyParams[k] {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// doGetAny 与 listWithFilters 相同但返回原始 data（用于返回对象而非数组的接口）
+func doGetAny(ctx context.Context, client *tapd.Client, endpoint string, params map[string]string, filters []string) (json.RawMessage, error) {
+	return client.DoGet(ctx, endpoint, mergeFilterParams(params, filters))
+}
+
+// apiError 打印 API 错误并以 API 错误码退出，与既有命令的错误处理保持一致
+func apiError(err error) {
+	output.PrintError(os.Stderr, "api_error", err.Error(), "")
+	os.Exit(output.ExitAPIError)
+}
+
+// paramError 打印参数错误并以参数错误码退出
+func paramError(code, message, hint string) {
+	output.PrintError(os.Stderr, code, message, hint)
+	os.Exit(output.ExitParamError)
 }

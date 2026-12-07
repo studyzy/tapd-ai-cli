@@ -19,6 +19,7 @@ var (
 	flagAttachmentID      string
 	flagAttachmentFile    string
 	flagAttachmentField   string
+	flagAttachmentOwner   string
 )
 
 // attachmentCmd 是 attachment 父命令
@@ -83,6 +84,7 @@ func init() {
 	attachmentUploadCmd.Flags().StringVar(&flagAttachmentType, "type", "", "条目类型（如 story_custom_field，必需）")
 	attachmentUploadCmd.Flags().StringVar(&flagAttachmentField, "custom-field", "", "自定义字段英文名（必需）")
 	attachmentUploadCmd.Flags().StringVar(&flagAttachmentFile, "file", "", "本地文件路径（必需）")
+	attachmentUploadCmd.Flags().StringVar(&flagAttachmentOwner, "owner", "", "附件创建者")
 
 	attachmentCmd.AddCommand(attachmentListCmd, attachmentDownloadCmd, attachmentUploadCmd)
 	rootCmd.AddCommand(attachmentCmd)
@@ -91,6 +93,7 @@ func init() {
 	imageUploadCmd.Flags().StringVar(&flagAttachmentEntryID, "entry-id", "", "条目 ID（必需）")
 	imageUploadCmd.Flags().StringVar(&flagAttachmentField, "custom-field", "", "自定义字段英文名（必需）")
 	imageUploadCmd.Flags().StringVar(&flagAttachmentFile, "file", "", "本地图片文件路径（必需，≤15MB）")
+	imageUploadCmd.Flags().StringVar(&flagAttachmentOwner, "owner", "", "附件创建者")
 
 	imageCmd.AddCommand(imageGetCmd, imageUploadCmd)
 	rootCmd.AddCommand(imageCmd)
@@ -166,6 +169,7 @@ func runAttachmentUpload(cmd *cobra.Command, args []string) error {
 		Type:        flagAttachmentType,
 		CustomField: flagAttachmentField,
 		EntryID:     flagAttachmentEntryID,
+		Owner:       flagAttachmentOwner,
 	}
 	att, err := apiClient.UploadAttachment(context.Background(), req, filepath.Base(flagAttachmentFile), f)
 	if err != nil {
@@ -223,6 +227,7 @@ func runImageUpload(cmd *cobra.Command, args []string) error {
 		Type:        "story_custom_field",
 		CustomField: flagAttachmentField,
 		EntryID:     flagAttachmentEntryID,
+		Owner:       flagAttachmentOwner,
 	}
 	att, err := apiClient.UploadImageBase64(context.Background(), req)
 	if err != nil {

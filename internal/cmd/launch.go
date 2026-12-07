@@ -96,6 +96,7 @@ func init() {
 }
 
 func bindLaunchFilterFlags(cmd *cobra.Command) {
+	cmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 	cmd.Flags().StringVar(&flagLaunchID, "id", "", "按发布评审 ID 筛选")
 	cmd.Flags().StringVar(&flagCreator, "creator", "", "按创建人筛选")
 	cmd.Flags().StringVar(&flagStatus, "status", "", "按状态筛选（initial/auditing/signing/sign_completed/finished；初始化/评审中/待签发/签发结束/发布结束）")
@@ -176,14 +177,14 @@ func newLaunchCountRequest() *model.CountLaunchFormsRequest {
 }
 
 func runLaunchList(cmd *cobra.Command, args []string) error {
-	forms, err := apiClient.GetLaunchForms(context.Background(), newLaunchListRequest())
+	forms, err := listWithFilters[model.LaunchForm](cmdContext(cmd), apiClient, "/launch_forms", newLaunchListRequest().ToParams(), flagFilter, "LaunchForm")
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)
 		return nil
 	}
 
-	total, _ := apiClient.CountLaunchForms(context.Background(), newLaunchCountRequest())
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/launch_forms/count", newLaunchCountRequest().ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   forms,
 		Total:   total,
@@ -195,7 +196,7 @@ func runLaunchList(cmd *cobra.Command, args []string) error {
 }
 
 func runLaunchCount(cmd *cobra.Command, args []string) error {
-	count, err := apiClient.CountLaunchForms(context.Background(), newLaunchCountRequest())
+	count, err := countWithFilters(cmdContext(cmd), apiClient, "/launch_forms/count", newLaunchCountRequest().ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

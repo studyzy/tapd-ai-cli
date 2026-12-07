@@ -12,11 +12,13 @@ import (
 )
 
 var (
-	flagMemberNick    string
-	flagMemberRoleIDs string
-	flagSettingType   string
-	flagDocLimit      string
-	flagDocPage       string
+	flagMemberNick               string
+	flagMemberRoleIDs            string
+	flagSettingType              string
+	flagDocLimit                 string
+	flagDocPage                  string
+	flagSubWorkspaceTemplateID   string
+	flagWorkspaceMemberCompanyID string
 )
 
 // workspaceSubWorkspacesCmd 获取子项目
@@ -54,11 +56,13 @@ var workspaceSettingsCmd = &cobra.Command{
 }
 
 func init() {
+	workspaceSubWorkspacesCmd.Flags().StringVar(&flagSubWorkspaceTemplateID, "template-id", "", "模板 ID")
 	workspaceDocumentsCmd.Flags().StringVar(&flagDocLimit, "limit", "", "返回数量限制（默认 30，最大 200）")
 	workspaceDocumentsCmd.Flags().StringVar(&flagDocPage, "page", "", "页码")
 
 	workspaceMembersAddCmd.Flags().StringVar(&flagMemberNick, "nick", "", "用户昵称（必需）")
 	workspaceMembersAddCmd.Flags().StringVar(&flagMemberRoleIDs, "role-ids", "", "用户组 ID（逗号分隔）")
+	workspaceMembersAddCmd.Flags().StringVar(&flagWorkspaceMemberCompanyID, "company-id", "", "公司 ID")
 
 	workspaceSettingsCmd.Flags().StringVar(&flagSettingType, "type", "", "配置名称（必需，如 is_enabled_story_category / workspace_metrology）")
 
@@ -69,6 +73,7 @@ func init() {
 func runWorkspaceSubWorkspaces(cmd *cobra.Command, args []string) error {
 	req := &model.GetSubWorkspacesRequest{
 		WorkspaceID: flagWorkspaceID,
+		TemplateID:  flagSubWorkspaceTemplateID,
 	}
 	ws, err := apiClient.GetSubWorkspaces(context.Background(), req)
 	if err != nil {
@@ -108,6 +113,7 @@ func runWorkspaceMembersAdd(cmd *cobra.Command, args []string) error {
 	req := &model.AddWorkspaceMemberRequest{
 		WorkspaceID: flagWorkspaceID,
 		Nick:        flagMemberNick,
+		CompanyID:   flagWorkspaceMemberCompanyID,
 		RoleIDs:     flagMemberRoleIDs,
 	}
 	result, err := apiClient.AddWorkspaceMember(context.Background(), req)

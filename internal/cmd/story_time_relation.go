@@ -4,6 +4,7 @@ package cmd
 import (
 	"context"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/studyzy/tapd-ai-cli/internal/output"
@@ -11,8 +12,9 @@ import (
 )
 
 var (
-	flagTimeRelStoryID   string
-	flagTimeRelRelatedID string
+	flagTimeRelStoryID     string
+	flagTimeRelRelatedID   string
+	flagTimeRelRelationIDs string
 )
 
 // storyTimeRelationCmd 是需求前后置关系父命令
@@ -38,6 +40,7 @@ func init() {
 
 	storyTimeRelationDeleteCmd.Flags().StringVar(&flagTimeRelStoryID, "story-id", "", "起点需求 ID（必需）")
 	storyTimeRelationDeleteCmd.Flags().StringVar(&flagTimeRelRelatedID, "related-id", "", "终点需求 ID（必需）")
+	storyTimeRelationDeleteCmd.Flags().StringVar(&flagTimeRelRelationIDs, "relation-ids", "", "前后置关系 ID（逗号分隔，与 --story-id/--related-id 二选一）")
 	storyTimeRelationDeleteCmd.Flags().StringVar(&flagCurrentUser, "current-user", "", "操作人（必需）")
 
 	storyTimeRelationCmd.AddCommand(storyTimeRelationListCmd, storyTimeRelationDeleteCmd)
@@ -65,7 +68,7 @@ func runStoryTimeRelationList(cmd *cobra.Command, args []string) error {
 }
 
 func runStoryTimeRelationDelete(cmd *cobra.Command, args []string) error {
-	if flagTimeRelStoryID == "" || flagTimeRelRelatedID == "" {
+	if flagTimeRelRelationIDs == "" && (flagTimeRelStoryID == "" || flagTimeRelRelatedID == "") {
 		output.PrintError(os.Stderr, "missing_parameter", "--story-id and --related-id are required",
 			"Usage: tapd story time-relation delete --story-id <id> --related-id <id> --current-user <user>")
 		os.Exit(output.ExitParamError)
@@ -80,12 +83,17 @@ func runStoryTimeRelationDelete(cmd *cobra.Command, args []string) error {
 	req := &model.DeleteTimeRelationsRequest{
 		WorkspaceID: flagWorkspaceID,
 		CurrentUser: flagCurrentUser,
-		Relations: []model.DeleteTimeRelationItem{
+	}
+	if flagTimeRelStoryID != "" && flagTimeRelRelatedID != "" {
+		req.Relations = []model.DeleteTimeRelationItem{
 			{
 				WorkitemID:    flagTimeRelStoryID,
 				DstWorkitemID: flagTimeRelRelatedID,
 			},
-		},
+		}
+	}
+	if flagTimeRelRelationIDs != "" {
+		req.RelationIDs = strings.Split(flagTimeRelRelationIDs, ",")
 	}
 	num, err := apiClient.DeleteTimeRelations(context.Background(), req)
 	if err != nil {

@@ -10,6 +10,9 @@ import (
 	"github.com/studyzy/tapd-sdk-go/model"
 )
 
+// flagFeatureOwner 特性更新时的负责人
+var flagFeatureOwner string
+
 // featureCmd 是特性管理父命令
 var featureCmd = &cobra.Command{
 	Use:   "feature",
@@ -45,13 +48,16 @@ func init() {
 	featureListCmd.Flags().StringVar(&flagName, "name", "", "按名称筛选")
 	featureListCmd.Flags().IntVar(&flagLimit, "limit", 30, "返回数量限制")
 	featureListCmd.Flags().IntVar(&flagPage, "page", 1, "页码")
+	featureListCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	featureCreateCmd.Flags().StringVar(&flagName, "name", "", "特性名称（必需）")
 	featureCreateCmd.Flags().StringVar(&flagDescription, "description", "", "特性描述")
 
 	featureUpdateCmd.Flags().StringVar(&flagName, "name", "", "新名称")
 	featureUpdateCmd.Flags().StringVar(&flagDescription, "description", "", "新描述")
-	featureUpdateCmd.Flags().StringVar(&flagOwner, "owner", "", "新负责人")
+	featureUpdateCmd.Flags().StringVar(&flagFeatureOwner, "owner", "", "新负责人")
+
+	featureCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	featureCmd.AddCommand(featureListCmd, featureCreateCmd, featureUpdateCmd, featureCountCmd)
 	rootCmd.AddCommand(featureCmd)
@@ -64,15 +70,13 @@ func runFeatureList(cmd *cobra.Command, args []string) error {
 		Limit:       flagLimit,
 		Page:        flagPage,
 	}
-	features, err := apiClient.GetFeatures(context.Background(), req)
+	features, err := listWithFilters[model.Feature](cmdContext(cmd), apiClient, "/features", req.ToParams(), flagFilter, "Feature")
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)
 		return nil
 	}
-	total, _ := apiClient.CountFeatures(context.Background(), &model.CountFeaturesRequest{
-		WorkspaceID: flagWorkspaceID,
-	})
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/features/count", req.ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   features,
 		Total:   total,
@@ -109,7 +113,7 @@ func runFeatureUpdate(cmd *cobra.Command, args []string) error {
 		ID:          args[0],
 		Name:        flagName,
 		Description: flagDescription,
-		Owner:       flagOwner,
+		Owner:       flagFeatureOwner,
 	}
 	feature, err := apiClient.UpdateFeature(context.Background(), req)
 	if err != nil {
@@ -124,7 +128,7 @@ func runFeatureCount(cmd *cobra.Command, args []string) error {
 	req := &model.CountFeaturesRequest{
 		WorkspaceID: flagWorkspaceID,
 	}
-	count, err := apiClient.CountFeatures(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/features/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

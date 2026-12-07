@@ -84,6 +84,7 @@ func init() {
 
 	commentCountCmd.Flags().StringVar(&flagEntryType, "entry-type", "", "评论类型（stories|bug|bug_remark|tasks|wiki）")
 	commentCountCmd.Flags().StringVar(&flagEntryID, "entry-id", "", "条目 ID")
+	commentCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	commentCmd.AddCommand(commentListCmd, commentAddCmd, commentUpdateCmd, commentCountCmd)
 	rootCmd.AddCommand(commentCmd)
@@ -107,12 +108,7 @@ func runCommentList(cmd *cobra.Command, args []string) error {
 	}
 
 	// 尝试获取总数用于分页信息
-	total, _ := apiClient.CountComments(context.Background(), &model.CountCommentsRequest{
-		WorkspaceID: flagWorkspaceID,
-		EntryType:   flagEntryType,
-		EntryID:     flagEntryID,
-		Author:      flagCommentAuthor,
-	})
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/comments/count", dropListOnlyParams(req.ToParams()), flagFilter)
 
 	resp := &model.ListResponse{
 		Items:   comments,
@@ -199,7 +195,7 @@ func runCommentCount(cmd *cobra.Command, args []string) error {
 		EntryType:   flagEntryType,
 		EntryID:     flagEntryID,
 	}
-	count, err := apiClient.CountComments(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/comments/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

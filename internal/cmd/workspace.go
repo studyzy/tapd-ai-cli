@@ -11,6 +11,11 @@ import (
 	"github.com/studyzy/tapd-sdk-go/model"
 )
 
+var (
+	flagWorkspaceUsersUser   string
+	flagWorkspaceUsersFields string
+)
+
 // workspaceCmd 是 workspace 父命令
 var workspaceCmd = &cobra.Command{
 	Use:   "workspace",
@@ -59,6 +64,8 @@ func init() {
 	workspaceCmd.AddCommand(workspaceInfoCmd)
 	workspaceCmd.AddCommand(workspaceUsersCmd)
 	workspaceCmd.AddCommand(workspaceRolesCmd)
+	workspaceUsersCmd.Flags().StringVar(&flagWorkspaceUsersUser, "user", "", "用户账号")
+	workspaceUsersCmd.Flags().StringVar(&flagWorkspaceUsersFields, "fields", "", "返回字段列表（逗号分隔）")
 	rootCmd.AddCommand(workspaceCmd)
 }
 
@@ -107,6 +114,8 @@ func runWorkspaceUsers(cmd *cobra.Command, args []string) error {
 
 	users, err := apiClient.GetWorkspaceUsers(context.Background(), &model.GetWorkspaceUsersRequest{
 		WorkspaceID: flagWorkspaceID,
+		User:        flagWorkspaceUsersUser,
+		Fields:      flagWorkspaceUsersFields,
 	})
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")

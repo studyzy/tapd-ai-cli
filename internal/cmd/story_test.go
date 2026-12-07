@@ -13,8 +13,8 @@ import (
 )
 
 func TestBuildSpecLines_StoryUpdateIncludesIterationID(t *testing.T) {
-	coreLines, addedLines, advancedLines := buildSpecLines(rootCmd)
-	allLines := append(append(coreLines, addedLines...), advancedLines...)
+	coreLines, advancedLines := buildSpecLines(rootCmd)
+	allLines := append(coreLines, advancedLines...)
 	for _, line := range allLines {
 		if extractCommandPath(line.text) != "tapd story update" {
 			continue

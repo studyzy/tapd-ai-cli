@@ -48,9 +48,6 @@ var coreCommands = map[string]map[string]bool{
 	"skill":         {"init": true},
 	"qiwei":         {"send": true},
 	"commit-msg":    {"get": true},
-	// label 是核心资源命令，v0.7.0 未收录导致整组落入高级命令区；
-	// 这里登记已有的 list/add/update/count，其余新增子命令归入"新增子命令"区
-	"label": {"list": true, "add": true, "update": true, "count": true},
 }
 
 // specLine 表示一条命令参考行
@@ -60,37 +57,24 @@ type specLine struct {
 	text     string // 完整的命令参考文本
 }
 
-// buildSpecLines 遍历命令树，生成参考卡三个区域的行：
-//   - coreLines：核心命令（coreCommands），固定排在卡片开头
-//   - addedLines：核心分组在 v0.7.0 之后新增的子命令，附在核心命令之后
-//   - advancedLines：其余顶层分组及其子命令，整体放在「# ─── 高级命令 ───」之后
+// buildSpecLines 遍历命令树，为每个叶子命令生成参考行，按普通/高级命令分组并排序：
+//   - coreLines：普通命令，即 coreCommands 中登记的 v0.7.0 基线命令，排在卡片开头
+//   - advancedLines：其余全部命令，包括既有分组中后来新增的子命令和新顶层分组
 //
-// 这样新增能力只会往卡片的固定位置追加，不会打乱既有命令的排列。
-func buildSpecLines(root *cobra.Command) (coreLines, addedLines, advancedLines []specLine) {
+// 判定只看 coreCommands，新增命令默认进入高级命令区，不会挤进普通命令区。
+func buildSpecLines(root *cobra.Command) (coreLines, advancedLines []specLine) {
 	var allLines []specLine
 	walkSpecCommands(root, "", "", &allLines)
 	for _, l := range allLines {
-		switch {
-		case isCoreCommand(l.group, l.leafName):
+		if isCoreCommand(l.group, l.leafName) {
 			coreLines = append(coreLines, l)
-		case isListedGroup(l.group):
-			addedLines = append(addedLines, l)
-		default:
+		} else {
 			advancedLines = append(advancedLines, l)
 		}
 	}
 	sortSpecLines(coreLines)
-	sortSpecLines(addedLines)
 	sortSpecLines(advancedLines)
 	return
-}
-
-// isListedGroup 判断分组是否已在核心命令区出现。
-// 这类分组下的新增子命令属于"原有命令的延伸"，排在核心命令之后；
-// 其余分组（v0.7.0 之后才新增的 board、mini-item、baseline 等）整体作为高级命令。
-func isListedGroup(group string) bool {
-	_, ok := coreCommands[group]
-	return ok
 }
 
 // isCoreCommand 判断命令是否属于 v0.7.0 核心命令集
@@ -271,21 +255,14 @@ func isGlobalDisplayFlag(name string) bool {
 	}
 }
 
-// printSpecOutput 输出完整的参考卡文本：核心命令 → 新增子命令 → 高级命令
-func printSpecOutput(w *os.File, root *cobra.Command, coreLines, addedLines, advancedLines []specLine) {
+// printSpecOutput 输出完整的参考卡文本，分为普通命令和高级命令两个区域
+func printSpecOutput(w *os.File, root *cobra.Command, coreLines, advancedLines []specLine) {
 	// 标题行
 	fmt.Fprintf(w, "tapd - %s\n", root.Short)
 	fmt.Fprintln(w, "Global: [--workspace-id=<id>] [--json（详情提取字段时用，默认勿加）] [--pretty（人类阅读用，AI勿加）] [--no-comments]")
 
-	// 输出核心命令
+	// 输出普通命令
 	printGroupedLines(w, coreLines)
-
-	// 输出既有分组新增的子命令，与核心命令之间用标题隔开，避免两组命令混排
-	if len(addedLines) > 0 {
-		fmt.Fprintln(w)
-		fmt.Fprintln(w, "# ─── 新增子命令 ───")
-		printGroupedLines(w, addedLines)
-	}
 
 	// 输出高级命令
 	if len(advancedLines) > 0 {

@@ -62,7 +62,7 @@ func buildSpecLines(root *cobra.Command) (coreLines, advancedLines []specLine) {
 	var allLines []specLine
 	walkSpecCommands(root, "", "", &allLines)
 	for _, l := range allLines {
-		if isSpecListed(l.group, l.leafName) {
+		if isCoreCommand(l.group, l.leafName) {
 			coreLines = append(coreLines, l)
 		} else {
 			advancedLines = append(advancedLines, l)
@@ -71,25 +71,6 @@ func buildSpecLines(root *cobra.Command) (coreLines, advancedLines []specLine) {
 	sortSpecLines(coreLines)
 	sortSpecLines(advancedLines)
 	return
-}
-
-// listedCommandGroups 已在参考卡中逐行展开的分组。
-// 这些分组下的新增子命令可以逐行列出；未列举的分组（如 skill init 新增的 mini-item）只列分组名。
-var listedCommandGroups = map[string]bool{
-	"url": true, "story": true, "comment": true, "task": true, "bug": true,
-	"wiki": true, "iteration": true, "tcase": true, "timesheet": true,
-	"workflow": true, "relation": true, "auth": true, "workspace": true,
-	"attachment": true, "image": true, "category": true, "custom-field": true,
-	"story-field": true, "workitem-type": true, "release": true, "skill": true,
-	"qiwei": true, "commit-msg": true,
-	// 高级分组中常用的资源命令：这里出现的分组，其子命令也逐行展开
-	"label": true,
-}
-
-// isSpecListed 判断命令是否在参考卡中逐行展开：
-// 核心命令、或属于已在卡片中出现的分组（如 story 分组新增的子命令）才逐行列出。
-func isSpecListed(group, leafName string) bool {
-	return isCoreCommand(group, leafName) || listedCommandGroups[group]
 }
 
 // isCoreCommand 判断命令是否属于 v0.7.0 核心命令集
@@ -270,9 +251,7 @@ func isGlobalDisplayFlag(name string) bool {
 	}
 }
 
-// printSpecOutput 输出核心命令参考卡。
-// 参考卡面向 AI Agent，体积直接影响 token 消耗；未收录进 coreCommands 的新命令分组
-// 只输出分组名，详细的 flag 用 `tapd <group> --help` 查看，避免每加一批命令就把卡片撑大一倍。
+// printSpecOutput 输出完整的参考卡文本，分为核心命令和高级命令两个区域
 func printSpecOutput(w *os.File, root *cobra.Command, coreLines, advancedLines []specLine) {
 	// 标题行
 	fmt.Fprintf(w, "tapd - %s\n", root.Short)
@@ -281,26 +260,12 @@ func printSpecOutput(w *os.File, root *cobra.Command, coreLines, advancedLines [
 	// 输出核心命令
 	printGroupedLines(w, coreLines)
 
-	// 输出高级命令的分组名
+	// 输出高级命令
 	if len(advancedLines) > 0 {
 		fmt.Fprintln(w)
-		fmt.Fprintln(w, "# ─── 高级命令（tapd <group> --help 查看子命令）───")
-		fmt.Fprintln(w, formatGroupNames(advancedLines))
+		fmt.Fprintln(w, "# ─── 高级命令 ───")
+		printGroupedLines(w, advancedLines)
 	}
-}
-
-// formatGroupNames 列出高级命令分组名，同一分组的命令行不再逐行展开
-func formatGroupNames(lines []specLine) string {
-	seen := make(map[string]bool, len(lines))
-	names := make([]string, 0, len(lines))
-	for _, l := range lines {
-		if seen[l.group] {
-			continue
-		}
-		seen[l.group] = true
-		names = append(names, l.group)
-	}
-	return "  " + strings.Join(names, " | ")
 }
 
 // printGroupedLines 按分组输出命令参考行

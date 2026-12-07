@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 )
@@ -304,28 +305,45 @@ func TestThirdRelation_SuccessPaths(t *testing.T) {
 	}
 }
 
-// TestHelp_AdvancedGroupsNotExpanded 参考卡只列新分组名，避免体积随命令数线性膨胀
-func TestHelp_AdvancedGroupsNotExpanded(t *testing.T) {
+// TestHelp_AdvancedSection 高级命令标题之后必须紧跟逐行展开的高级命令，而不是只有标题或分组名
+func TestHelp_AdvancedSection(t *testing.T) {
 	coreLines, advancedLines := buildSpecLines(rootCmd)
+	if len(coreLines) == 0 {
+		t.Fatal("core lines should not be empty")
+	}
 	if len(advancedLines) == 0 {
 		t.Fatal("expected advanced groups to exist")
 	}
-	groups := make(map[string]bool)
 	for _, l := range advancedLines {
-		groups[l.group] = true
-		if isSpecListed(l.group, l.leafName) {
-			t.Errorf("%q 不应逐行展开", l.text)
+		if isCoreCommand(l.group, l.leafName) {
+			t.Errorf("%q 属于核心命令，不应出现在高级命令区", l.text)
 		}
 	}
-	if !groups["mini-item"] {
-		t.Error("mini-item 应出现在高级命令分组中")
+
+	// printSpecOutput 写入 os.File，用临时文件代替 os.Stdout 捕获
+	tmp, err := os.CreateTemp(t.TempDir(), "help-*.txt")
+	if err != nil {
+		t.Fatalf("create temp file: %v", err)
 	}
-	// 高级分组只输出一行分组名
-	line := formatGroupNames(advancedLines)
-	if strings.Count(line, "|")+1 != len(groups) {
-		t.Errorf("分组名行 = %q, want %d 个分组", line, len(groups))
+	printSpecOutput(tmp, rootCmd, coreLines, advancedLines)
+	_ = tmp.Close()
+	raw, err := os.ReadFile(tmp.Name())
+	if err != nil {
+		t.Fatalf("read help output: %v", err)
 	}
-	if len(coreLines) == 0 {
-		t.Error("core lines should not be empty")
+	out := string(raw)
+	const header = "# ─── 高级命令 ───"
+	idx := strings.Index(out, header)
+	if idx < 0 {
+		t.Fatalf("输出缺少 %q 标题", header)
+	}
+	// 标题之后必须至少有一条高级命令（例如 label list），不能只有一行分组名
+	after := out[idx+len(header):]
+	if !strings.Contains(after, "tapd label list") {
+		t.Errorf("高级命令标题之后没有逐行展开的命令，实际输出:\n%s", after)
+	}
+	// 核心命令必须在标题之前
+	if strings.Contains(out[:idx], "tapd label list") {
+		t.Error("高级命令不应出现在核心命令区")
 	}
 }

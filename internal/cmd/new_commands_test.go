@@ -30,12 +30,8 @@ func newCmdsHandler(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"status":1,"data":[{"IterationChange":{"id":"c4","field":"name","old_value":"S1","new_value":"S2"}}]}`))
 
 	// ===== label =====
-	case strings.HasSuffix(path, "/label_pools/count"):
-		w.Write([]byte(`{"status":1,"data":{"count":5}}`))
 	case strings.HasSuffix(path, "/label/count"):
 		w.Write([]byte(`{"status":1,"data":{"count":5}}`))
-	case strings.HasSuffix(path, "/label_pools"):
-		w.Write([]byte(`{"status":1,"data":[{"LabelPool":{"id":"lbl001","name":"TestLabel","color":"1"}}]}`))
 	case path == "/label" || strings.HasSuffix(path, "/label"):
 		if r.Method == http.MethodPost {
 			w.Write([]byte(`{"status":1,"data":{"LabelPool":{"id":"lbl001","name":"TestLabel","color":"1"}}}`))

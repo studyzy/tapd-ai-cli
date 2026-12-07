@@ -57,6 +57,7 @@ func init() {
 	labelUpdateCmd.Flags().StringVar(&flagLabelColor, "color", "", "颜色标识（1|2|3|4）")
 
 	labelCountCmd.Flags().StringVar(&flagName, "name", "", "按名称筛选（支持模糊匹配）")
+	labelCountCmd.Flags().StringArrayVar(&flagFilter, "filter", nil, filterFlagDesc)
 
 	labelCmd.AddCommand(labelListCmd, labelAddCmd, labelUpdateCmd, labelCountCmd)
 	rootCmd.AddCommand(labelCmd)
@@ -69,7 +70,7 @@ func runLabelList(cmd *cobra.Command, args []string) error {
 		Limit:       flagLimit,
 		Page:        flagPage,
 	}
-	labels, err := listWithFilters[model.LabelPool](cmdContext(cmd), apiClient, "/label_pools", req.ToParams(), flagFilter, "LabelPool")
+	labels, err := listWithFilters[model.LabelPool](cmdContext(cmd), apiClient, "/label", req.ToParams(), flagFilter, "LabelPool")
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)
@@ -79,7 +80,7 @@ func runLabelList(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Name:        flagName,
 	}
-	total, _ := apiClient.CountLabels(context.Background(), countReq)
+	total, _ := countWithFilters(cmdContext(cmd), apiClient, "/label/count", countReq.ToParams(), flagFilter)
 	resp := &model.ListResponse{
 		Items:   labels,
 		Total:   total,
@@ -132,7 +133,7 @@ func runLabelCount(cmd *cobra.Command, args []string) error {
 		WorkspaceID: flagWorkspaceID,
 		Name:        flagName,
 	}
-	count, err := apiClient.CountLabels(context.Background(), req)
+	count, err := countWithFilters(context.Background(), apiClient, "/label/count", req.ToParams(), flagFilter)
 	if err != nil {
 		output.PrintError(os.Stderr, "api_error", err.Error(), "")
 		os.Exit(output.ExitAPIError)

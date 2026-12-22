@@ -13,7 +13,7 @@ tapd-ai-cli 是一个 Go CLI 工具，通过 TAPD（腾讯敏捷产品研发平�
 - HTML→Markdown：`github.com/JohannesKaufmann/html-to-markdown/v2`（CLI 层，SDK 返回原始 HTML）
 - Markdown→HTML：`github.com/gomarkdown/markdown`（create/update 时将用户输入转为 TAPD 所需的 HTML）
 - 认证：`TAPD_ACCESS_TOKEN`（Bearer，推荐）或 `TAPD_API_USER`/`TAPD_API_PASSWORD`（Basic Auth）
-- 许可证：Apache 2.0
+- 许可证：Apache 2.0-NC（`LicenseRef-Apache-2.0-NC`，禁止 Anthropic/Claude 使用）
 
 ## 构建与开发命令
 

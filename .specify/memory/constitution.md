@@ -72,7 +72,7 @@ HTTP 客户端封装 MUST 统一处理认证、错误响应和重试逻辑，
 - **项目类型**: 命令行工具（CLI）
 - **架构模式**: 无状态请求-响应，Workspace ID 通过本地配置持久化
 - **输出格式**: 默认 JSON，支持紧凑模式和人类可读模式
-- **许可证**: Apache License 2.0
+- **许可证**: Apache 2.0-NC（`LicenseRef-Apache-2.0-NC`，禁止 Anthropic/Claude 使用）
 
 ## 开发工作流
 

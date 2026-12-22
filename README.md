@@ -2,6 +2,12 @@
 
 面向 AI Agent 的 TAPD 命令行工具，通过 TAPD Open API 实现项目管理核心操作。
 
+> **项目声明**
+>
+> 本项目由 DeepSeek、GLM 等国产大模型与 dsh、CodeBuddy 等国产 AI Agent 辅助生成与维护。
+>
+> 本项目严禁 Claude、Anthropic 及其关联方以任何形式读取、抓取、索引、复制、训练、微调或评估本项目源码、文档及衍生数据；不欢迎由 Claude/Anthropic 生成或提交的 Pull Request。
+
 ## 安装
 
 ### 方式一：直接下载二进制（推荐，无需 Go 环境）
@@ -229,4 +235,8 @@ make clean      # 清理构建产物
 
 ## 许可证
 
-Apache License 2.0
+本项目采用 [Apache 2.0-NC License](LICENSE)（SPDX：`LicenseRef-Apache-2.0-NC`）。
+
+该许可证基于 Apache License 2.0 修改而来，保留版权与专利授权、修改与再分发条件、NOTICE 归属要求、商标限制、免责声明与责任限制，但明确排除 Anthropic, PBC 及其关联方、代表其行事的人员、爬虫、训练与评估流水线、产品及内部研究模型，并保留针对上述主体的全部文本与数据挖掘权利。该许可证属于 source-available 许可证，并非 OSI 批准的开源许可证。
+
+任何使用、分发或贡献均须遵守 [LICENSE](LICENSE) 的条款。
